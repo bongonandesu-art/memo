@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/png" sizes="192x192" href="iconq01_192.png">
 <link rel="apple-touch-icon" href="iconq01_192.png">
-<title>MEMO-Q_v3.3.0</title>
-<!-- Version: v3.3.0 -->
+<title>MEMO-Q_v3.4.0</title>
+<!-- Version: v3.4.0 -->
 <style>
   :root {
     --bg-color: #f4f7f6;
@@ -426,7 +426,7 @@
 <body>
 
   <div class="top-bar" id="topBar">
-    <button type="button" class="app-title-button" id="appTitleButton" onclick="toggleInputPanel('memo')" aria-expanded="false" aria-label="MEMO-Q 入力フォームを開く"><img class="app-logo" src="logoq01_web2.png" width="453" height="96" alt="MEMO-Q" onerror="this.replaceWith(document.createTextNode('MEMO-Q'))"><span class="app-version">v3.3.0</span></button>
+    <button type="button" class="app-title-button" id="appTitleButton" onclick="toggleInputPanel('memo')" aria-expanded="false" aria-label="MEMO-Q 入力フォームを開く"><img class="app-logo" src="logoq01_web2.png" width="453" height="96" alt="MEMO-Q" onerror="this.replaceWith(document.createTextNode('MEMO-Q'))"><span class="app-version">v3.4.0</span></button>
     <button type="button" class="theme-btn" id="themeToggle" onclick="toggleTheme()" aria-label="ライト・ダーク切り替え">☀️</button>
     <button type="button" class="selection-toggle" id="selectionModeToggle" aria-pressed="false" onclick="toggleSelectionMode()" title="複数選択モード">
       <span>選択</span><span class="toggle-track"></span>
@@ -442,6 +442,10 @@
         <button type="button" class="menu-action" id="bulkDeleteBtn" onclick="bulkDeleteMemos()" disabled>削除</button>
         <div class="menu-divider"></div>
         <button type="button" class="menu-action" onclick="openMemoLabelSettings()">設定：ラベル設定</button>
+        <div class="menu-divider"></div>
+        <button type="button" class="menu-action" onclick="exportMemoData()">エクスポート</button>
+        <button type="button" class="menu-action" onclick="startMemoImport()">インポート</button>
+        <input type="file" id="memoImportFile" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="handleMemoImportFile(this)">
       </div>
     </div>
   </div>
@@ -1891,6 +1895,117 @@
     document.getElementById('memoQrModal').style.display = 'none';
     document.getElementById('memoQrCode').innerHTML = '';
     document.getElementById('memoQrSplitBar').innerHTML = '';
+  }
+
+  // ===== v3.4.0 エクスポート／インポート（機種変更・端末間のメモ引っ越し） =====
+  // エクスポート: メモ全件とラベル名を1つのJSONファイルに書き出す。
+  // インポート: 既にあるメモは一切変更せず、ファイルにあるメモを足し算で追加する（同じ日付・同じ本文は重複としてスキップ）。
+  const BACKUP_APP_NAME = 'MEMO-Q';
+
+  function exportMemoData() {
+    closeHamburgerMenu();
+    if (!memoRecords.length) return alert('エクスポートするメモがありません');
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    const payload = {
+      app: BACKUP_APP_NAME,
+      format: 1,
+      exportedAt: now.toISOString(),
+      labelNames: memoLabelNames,
+      memos: memoRecords
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `MEMO-Q_backup_${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    alert(`${memoRecords.length}件のメモをエクスポートしました。\nファイル名: MEMO-Q_backup_${stamp}.json\n（端末の「ダウンロード」フォルダに保存されます）`);
+  }
+
+  function startMemoImport() {
+    closeHamburgerMenu();
+    const input = document.getElementById('memoImportFile');
+    input.value = '';
+    input.click();
+  }
+
+  function handleMemoImportFile(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onerror = () => alert('ファイルを読み込めませんでした');
+    reader.onload = () => {
+      try { importMemoData(String(reader.result)); }
+      catch (e) { alert('インポートに失敗しました。MEMO-Qのエクスポートファイルか確認してください。'); }
+      input.value = '';
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function importMemoData(jsonText) {
+    let data;
+    try { data = JSON.parse(String(jsonText).replace(/^\uFEFF/, '')); }
+    catch (_) { return alert('ファイルの形式が正しくありません（MEMO-Qのエクスポートファイルではありません）'); }
+    if (!data || data.app !== BACKUP_APP_NAME || !Array.isArray(data.memos)) {
+      return alert('MEMO-Qのエクスポートファイルではありません');
+    }
+
+    const keyOf = (date, text) => date + '\n' + text;
+    const existingKeys = new Set(memoRecords.map(r => keyOf(r.date, r.text)));
+    const usedIds = new Set(memoRecords.map(r => r.id));
+    let nextId = Math.max(Date.now(), ...memoRecords.map(r => Number(r.id) || 0)) + 1;
+
+    const toAdd = [];
+    let skipped = 0;
+    let invalid = 0;
+    data.memos.forEach(m => {
+      if (!m || typeof m.text !== 'string' || !m.text.trim() || typeof m.date !== 'string' || !m.date) { invalid++; return; }
+      const key = keyOf(m.date, m.text);
+      if (existingKeys.has(key)) { skipped++; return; }
+      existingKeys.add(key);
+      let id = m.id;
+      if (typeof id !== 'number' || usedIds.has(id)) id = nextId++;
+      usedIds.add(id);
+      toAdd.push({ id, done: !!m.done, date: m.date, labels: memoLabelsOf(m), text: m.text });
+    });
+
+    if (!toAdd.length) {
+      return alert(`追加できるメモはありませんでした。\n（重複でスキップ: ${skipped}件${invalid ? `／読み込めない形式: ${invalid}件` : ''}）`);
+    }
+    const msg = `ファイルのメモ ${data.memos.length}件のうち、${toAdd.length}件を追加します。\n` +
+      `いまあるメモは変更されません。` +
+      (skipped ? `\n（すでにある同じメモ ${skipped}件はスキップ）` : '') +
+      (invalid ? `\n（読み込めない形式 ${invalid}件はスキップ）` : '') +
+      `\n\nインポートしますか？`;
+    if (!confirm(msg)) return;
+
+    // 追加分は一覧の末尾に足す（いまの並びを崩さない）
+    memoRecords = memoRecords.concat(toAdd);
+    localStorage.setItem(MEMO_KEY, JSON.stringify(memoRecords));
+    localStorage.setItem(INTRO_SEEN_KEY, '1');
+
+    // ラベル名: いま既定のままの名前だけ、ファイル側の名前を引き継ぐ（変更済みの名前は上書きしない）
+    if (data.labelNames && typeof data.labelNames === 'object') {
+      let namesChanged = false;
+      Object.keys(DEFAULT_LABEL_NAMES).forEach(id => {
+        const incoming = data.labelNames[id];
+        if (typeof incoming === 'string' && incoming.trim() && memoLabelNames[id] === DEFAULT_LABEL_NAMES[id] && incoming !== memoLabelNames[id]) {
+          memoLabelNames[id] = incoming.slice(0, 20);
+          namesChanged = true;
+        }
+      });
+      if (namesChanged) localStorage.setItem(LABEL_NAMES_KEY, JSON.stringify(memoLabelNames));
+    }
+
+    renderNewMemoColorPicker();
+    renderMemoFilterOptions();
+    renderMemos();
+    alert(`${toAdd.length}件のメモをインポートしました`);
   }
 
   // ===== v3.3.0 全メモ検索（全画面の検索画面） =====
