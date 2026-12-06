@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/png" sizes="192x192" href="iconq01_192.png">
 <link rel="apple-touch-icon" href="iconq01_192.png">
-<title>MEMO-Q_v3.5.0</title>
-<!-- Version: v3.5.0 -->
+<title>MEMO-Q_v3.6.0</title>
+<!-- Version: v3.6.0 -->
 <style>
   :root {
     --bg-color: #f4f7f6;
@@ -124,6 +124,31 @@
     border-radius: 10px; box-shadow: 0 5px 18px rgba(0,0,0,.22);
   }
   .hamburger-menu.open { display: block; }
+  /* v3.6.0 メニューが画面より長いときはメニュー内でスクロール */
+  .hamburger-menu { max-height: calc(100vh - 70px); max-height: calc(100dvh - 70px); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .menu-divider-wide { margin: 12px 0; }
+  .menu-danger { color: #dc3545; }
+  /* v3.6.0 取説画面（全画面） */
+  .manual-screen {
+    display: none; position: fixed; inset: 0; z-index: 950; flex-direction: column;
+    background: var(--bg-color); color: var(--text-color);
+    padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+  }
+  .manual-head {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top));
+    background: var(--card-bg); border-bottom: 1px solid var(--input-border);
+  }
+  .manual-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 12px 14px calc(24px + env(safe-area-inset-bottom)); line-height: 1.65; font-size: .92rem; }
+  .manual-body h3 { font-size: 1rem; margin: 22px 0 6px; padding-left: 8px; border-left: 4px solid var(--primary-color); }
+  .manual-body h3:first-child { margin-top: 4px; }
+  .manual-body p { margin: 6px 0; }
+  .manual-body .mn-note { font-size: .8rem; color: var(--sub-text); }
+  .manual-body .mn-warn { margin: 8px 0; padding: 8px 10px; border: 1px solid #dc3545; border-radius: 8px; background: rgba(220,53,69,.08); }
+  .manual-body table { width: 100%; border-collapse: collapse; font-size: .8rem; margin: 8px 0; }
+  .manual-body th, .manual-body td { border: 1px solid var(--td-border); padding: 5px 6px; text-align: left; vertical-align: top; }
+  .manual-body th { background: var(--item-box-bg); }
+  .btn-danger { background: #dc3545; color: #fff; border: none; border-radius: 4px; padding: 6px 8px; font-size: .8rem; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 4px; }
   .menu-section-title { font-size: .72rem; color: var(--sub-text); margin: 3px 2px 7px; }
   .filter-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin-bottom: 8px; }
   .filter-dot-btn { min-height: 32px; padding: 4px 6px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--text-color); font-size: .78rem; cursor: pointer; white-space: nowrap; }
@@ -387,7 +412,7 @@
     background: var(--card-bg); color: var(--text-color);
     padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
   }
-  body.mv-open, body.ms-open { overflow: hidden; }
+  body.mv-open, body.ms-open, body.mn-open { overflow: hidden; }
   .mv-head {
     flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
     padding: 8px 12px; padding-top: calc(8px + env(safe-area-inset-top));
@@ -439,7 +464,7 @@
 <body>
 
   <div class="top-bar" id="topBar">
-    <button type="button" class="app-title-button" id="appTitleButton" onclick="toggleInputPanel('memo')" aria-expanded="false" aria-label="MEMO-Q 入力フォームを開く"><img class="app-logo" src="logoq01_web2.png" width="453" height="96" alt="MEMO-Q" onerror="this.replaceWith(document.createTextNode('MEMO-Q'))"><span class="app-version">v3.5.0</span></button>
+    <button type="button" class="app-title-button" id="appTitleButton" onclick="toggleInputPanel('memo')" aria-expanded="false" aria-label="MEMO-Q 入力フォームを開く"><img class="app-logo" src="logoq01_web2.png" width="453" height="96" alt="MEMO-Q" onerror="this.replaceWith(document.createTextNode('MEMO-Q'))"><span class="app-version">v3.6.0</span></button>
     <button type="button" class="theme-btn ink-btn" id="themeToggle" onclick="toggleTheme()" aria-label="ライト・ダーク切り替え"><svg class="ink-drop-svg" viewBox="0 0 24 32" aria-hidden="true"><path class="ink-drop-path" d="M12 1.5 C12 1.5 21 13.5 21 20.5 C21 25.7 16.97 30 12 30 C7.03 30 3 25.7 3 20.5 C3 13.5 12 1.5 12 1.5 Z"/></svg></button>
     <button type="button" class="selection-toggle" id="selectionModeToggle" aria-pressed="false" onclick="toggleSelectionMode()" title="複数選択モード">
       <span>選択</span><span class="toggle-track"></span>
@@ -455,10 +480,16 @@
         <button type="button" class="menu-action" id="bulkDeleteBtn" onclick="bulkDeleteMemos()" disabled>削除</button>
         <div class="menu-divider"></div>
         <button type="button" class="menu-action" onclick="openMemoLabelSettings()">設定：ラベル設定</button>
-        <div class="menu-divider"></div>
+        <div class="menu-divider menu-divider-wide"></div>
+        <button type="button" class="menu-action" onclick="openMemoManual()">取説</button>
+        <div class="menu-divider menu-divider-wide"></div>
         <button type="button" class="menu-action" onclick="exportMemoData()">エクスポート</button>
         <button type="button" class="menu-action" onclick="startMemoImport()">インポート</button>
+        <button type="button" class="menu-action" onclick="backupMemoQ()">バックアップ</button>
+        <button type="button" class="menu-action" onclick="startMemoQRestore()">復元</button>
+        <button type="button" class="menu-action menu-danger" onclick="openMemoQReset()">初期化</button>
         <input type="file" id="memoImportFile" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="handleMemoImportFile(this)">
+        <input type="file" id="memoRestoreFile" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="handleMemoQRestoreFile(this)">
       </div>
     </div>
   </div>
@@ -557,6 +588,69 @@
     </div>
   </div>
 
+  <!-- v3.6.0 取説（全画面）。通常の使い方は、後ほど追記予定 -->
+  <div class="manual-screen" id="memoManual" role="dialog" aria-modal="true" aria-label="取説">
+    <div class="manual-head">
+      <strong>取説</strong>
+      <button type="button" class="ms-close" onclick="closeMemoManual()">閉じる</button>
+    </div>
+    <div class="manual-body">
+      <p class="mn-note">この取説は作成中です。いまは、データの保存や消去に関わる5つのメニューだけを書いています。</p>
+
+      <h3>データの保存場所</h3>
+      <p>メモと設定は、いま使っているこの端末の、このブラウザの中だけに保存されています。サーバーには送られません。別のブラウザや別の端末には、データは自動では移りません。また、ブラウザ側で「サイトデータの削除」などを行うと、メモも消えます。</p>
+      <p>以下の5つのメニューは、メニュー（右上の三本線）の下のほうにあります。保存したファイルは、端末の「ダウンロード」フォルダに入ります。</p>
+
+      <h3>エクスポート</h3>
+      <p>現在の全メモを保存します。</p>
+      <p class="mn-note">メモの本文・日付・ラベル・完了の状態と、ラベル名を1つのファイルに書き出します。いまのデータは変わりません。機種変更など、メモを別の端末へ移したいときに使います。</p>
+
+      <h3>インポート</h3>
+      <p>保存してあるメモを、現在のメモに足します。</p>
+      <p class="mn-note">「エクスポート」で保存したファイルを選びます。いまあるメモは消えたり書き換わったりせず、ファイルにあるメモだけが追加されます。日付と本文がどちらも同じメモは、重複として追加しません。ラベル名や設定は、この端末のものが優先されます。</p>
+
+      <h3>バックアップ</h3>
+      <p>MEMO-Qの設定と全メモを保存します。</p>
+      <p class="mn-note">メモのほか、ラベル名、並び順、ライト／ダーク、表示設定など、MEMO-Qの状態をまるごと1つのファイルに保存します。いまのデータは変わりません。初期化や復元の前の保険として使います。</p>
+
+      <h3>復元</h3>
+      <p>バックアップのファイルから、MEMO-Qを保存したときの状態に戻します。</p>
+      <div class="mn-warn">⚠ いまあるメモと設定はすべて消去され、バックアップの内容に置き換わります。元に戻せません。</div>
+
+      <h3>初期化</h3>
+      <p>MEMO-Qの設定や全メモを消去します。</p>
+      <div class="mn-warn">⚠ メモも設定もすべて消え、使い始めの状態に戻ります。元に戻せません。必ず先にバックアップを保存してください。</div>
+      <p class="mn-note">消えるのは、このブラウザの中のMEMO-Qのデータだけです。ほかのブラウザや端末にあるMEMO-Qや、ほかのアプリには影響しません。</p>
+
+      <h3>5つの違い（早見表）</h3>
+      <table>
+        <tr><th></th><th>いまのメモ</th><th>いまの設定</th></tr>
+        <tr><td>エクスポート</td><td>変わらない</td><td>変わらない</td></tr>
+        <tr><td>インポート</td><td>そのまま＋追加</td><td>変わらない</td></tr>
+        <tr><td>バックアップ</td><td>変わらない</td><td>変わらない</td></tr>
+        <tr><td>復元</td><td>すべて置き換え</td><td>すべて置き換え</td></tr>
+        <tr><td>初期化</td><td>すべて消去</td><td>すべて消去</td></tr>
+      </table>
+
+      <h3>こんなときは</h3>
+      <p>・機種変更でメモだけ移したい：古い端末で「エクスポート」→ 新しい端末で「インポート」</p>
+      <p>・設定も含めて、そっくり同じ状態にしたい：古い端末で「バックアップ」→ 新しい端末で「復元」</p>
+      <p>・テストなどで残ったデータを片づけたい：「バックアップ」で念のため保存 →「初期化」</p>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="memoQResetModal" onclick="closeMemoQReset()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <strong>MEMO-Qの初期化</strong>
+      <p style="margin:10px 0;line-height:1.6;font-size:.9rem;">このブラウザのMEMO-Qの<strong>全メモと設定がすべて消去</strong>されます。元に戻せません。<br>消去する前に、バックアップを保存しておくことをおすすめします。</p>
+      <div class="modal-actions" style="flex-direction:column;">
+        <button type="button" class="btn-ok" onclick="backupMemoQ()">先にバックアップを保存</button>
+        <button type="button" class="btn-danger" onclick="executeMemoQReset()">初期化する</button>
+        <button type="button" class="btn-cancel" onclick="closeMemoQReset()">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
   <div class="memo-toast" id="memoToast" role="status" aria-live="polite"></div>
 
   <div class="modal-overlay" id="memoLabelSettingsModal" onclick="closeMemoLabelSettings()">
@@ -621,7 +715,7 @@
   let openKebabId = null;
 
   window.onload = () => {
-    try { if (history.state && (history.state.memoViewer || history.state.memoSearch)) history.replaceState(null, ''); } catch (_) {}
+    try { if (history.state && (history.state.memoViewer || history.state.memoSearch || history.state.memoManual)) history.replaceState(null, ''); } catch (_) {}
     const today = new Date().toISOString().slice(0, 10);
     document.getElementById('memoDate').value = today;
 
@@ -1971,6 +2065,9 @@
     let data;
     try { data = JSON.parse(String(jsonText).replace(/^\uFEFF/, '')); }
     catch (_) { return alert('ファイルの形式が正しくありません（MEMO-Qのエクスポートファイルではありません）'); }
+    if (data && data.app === BACKUP_APP_NAME && data.type === 'full-backup') {
+      return alert('これは「バックアップ」で保存したファイルです。\n設定も含めて戻したいときは、メニューの「復元」をお使いください。\n（「インポート」には、「エクスポート」で保存したファイルが必要です）');
+    }
     if (!data || data.app !== BACKUP_APP_NAME || !Array.isArray(data.memos)) {
       return alert('MEMO-Qのエクスポートファイルではありません');
     }
@@ -2026,6 +2123,173 @@
     renderMemoFilterOptions();
     renderMemos();
     alert(`${toAdd.length}件のメモをインポートしました`);
+  }
+
+  // ===== v3.6.0 取説／バックアップ／復元／初期化 =====
+  // MEMO-Qが使う保存キーは、ここの1か所にまとめる（バックアップ・復元・初期化はすべてこの一覧だけを対象にする）。
+  // localStorage.clear() は使わない（同じGitHubアカウントの他のアプリのデータまで消えるため）。
+  function memoQAllKeys() {
+    return [PARTS_KEY, MEMO_KEY, THEME_KEY, INTRO_SEEN_KEY, LABEL_NAMES_KEY, SORT_KEY,
+            DECO_BAR_KEY, MV_SCALE_KEY, MV_NOWRAP_KEY, MV_MONO_KEY];
+  }
+
+  function downloadTextFile(filename, text) {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  function fileStamp() {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+  }
+
+  // ---- 取説（全画面） ----
+  let memoManualOpen = false;
+
+  function openMemoManual() {
+    closeHamburgerMenu();
+    if (memoManualOpen) return;
+    const screen = document.getElementById('memoManual');
+    screen.style.display = 'flex';
+    screen.querySelector('.manual-body').scrollTop = 0;
+    document.body.classList.add('mn-open');
+    try { history.pushState({ memoManual: 1 }, ''); } catch (_) {}
+    memoManualOpen = true;
+  }
+
+  function closeMemoManual(fromPop) {
+    if (!memoManualOpen) return;
+    memoManualOpen = false;
+    document.getElementById('memoManual').style.display = 'none';
+    document.body.classList.remove('mn-open');
+    if (fromPop !== true && history.state && history.state.memoManual) {
+      try { skipNextPop++; history.back(); } catch (_) { skipNextPop = Math.max(0, skipNextPop - 1); }
+    }
+  }
+
+  // ---- バックアップ（設定＋全メモ） ----
+  function backupMemoQ() {
+    closeHamburgerMenu();
+    closeMemoQReset();
+    const data = {};
+    memoQAllKeys().forEach(k => {
+      const v = localStorage.getItem(k);
+      if (v !== null) data[k] = v;
+    });
+    let memoCount = 0;
+    try { memoCount = JSON.parse(data[MEMO_KEY] || '[]').length; } catch (_) {}
+    const payload = {
+      app: BACKUP_APP_NAME,
+      type: 'full-backup',
+      format: 1,
+      appVersion: '3.6.0',
+      exportedAt: new Date().toISOString(),
+      memoCount,
+      data
+    };
+    const name = `MEMO-Q_full_backup_${fileStamp()}.json`;
+    downloadTextFile(name, JSON.stringify(payload, null, 2));
+    alert(`バックアップを保存しました（メモ${memoCount}件と設定）。\nファイル名: ${name}\n（端末の「ダウンロード」フォルダに保存されます）`);
+  }
+
+  // ---- 復元（既存データはすべて消去して置き換え） ----
+  function startMemoQRestore() {
+    closeHamburgerMenu();
+    const input = document.getElementById('memoRestoreFile');
+    input.value = '';
+    input.click();
+  }
+
+  function handleMemoQRestoreFile(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onerror = () => alert('ファイルを読み込めませんでした');
+    reader.onload = () => {
+      try { restoreMemoQ(String(reader.result)); }
+      catch (e) { alert('復元に失敗しました。MEMO-Qのバックアップファイルか確認してください。'); }
+      input.value = '';
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function restoreMemoQ(jsonText) {
+    let obj;
+    try { obj = JSON.parse(String(jsonText).replace(/^\uFEFF/, '')); }
+    catch (_) { return alert('ファイルの形式が正しくありません（MEMO-Qのバックアップファイルではありません）'); }
+    if (obj && obj.app === BACKUP_APP_NAME && Array.isArray(obj.memos)) {
+      return alert('これは「エクスポート」で保存したファイルです。\nメモを足したいときは、メニューの「インポート」をお使いください。\n（「復元」にはバックアップのファイルが必要です）');
+    }
+    if (!obj || obj.app !== BACKUP_APP_NAME || obj.type !== 'full-backup' || !obj.data || typeof obj.data !== 'object') {
+      return alert('MEMO-Qのバックアップファイルではありません');
+    }
+    // 対象キー以外は無視。値は文字列のみ受け付ける
+    const allowed = new Set(memoQAllKeys());
+    const incoming = {};
+    Object.keys(obj.data).forEach(k => {
+      if (allowed.has(k) && typeof obj.data[k] === 'string') incoming[k] = obj.data[k];
+    });
+    // メモ本体が壊れていないか、消す前に確認する
+    let memoCount = 0;
+    if (incoming[MEMO_KEY] !== undefined) {
+      let arr;
+      try { arr = JSON.parse(incoming[MEMO_KEY]); } catch (_) { arr = null; }
+      if (!Array.isArray(arr)) return alert('バックアップファイルのメモのデータが壊れているため、復元できません。\n（いまのデータは変更していません）');
+      memoCount = arr.length;
+    }
+    if (!Object.keys(incoming).length) return alert('バックアップファイルに復元できるデータがありません');
+
+    let when = '';
+    if (obj.exportedAt) {
+      const d = new Date(obj.exportedAt);
+      if (!isNaN(d)) when = `\nバックアップの日時: ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+    const msg = `既存データはすべて消去され、バックアップデータに上書きされます。\n元に戻せません。${when}\nバックアップのメモ: ${memoCount}件\n\n復元しますか？`;
+    if (!confirm(msg)) return;
+
+    // 失敗したときに元へ戻せるよう、いまの値を控えてから書き換える
+    const before = {};
+    memoQAllKeys().forEach(k => { before[k] = localStorage.getItem(k); });
+    try {
+      memoQAllKeys().forEach(k => localStorage.removeItem(k));
+      Object.keys(incoming).forEach(k => localStorage.setItem(k, incoming[k]));
+    } catch (e) {
+      try {
+        memoQAllKeys().forEach(k => {
+          if (before[k] === null) localStorage.removeItem(k); else localStorage.setItem(k, before[k]);
+        });
+      } catch (_) {}
+      return alert('復元の途中で失敗したため、元の状態に戻しました。');
+    }
+    alert(`復元しました（メモ${memoCount}件）。画面を読み込み直します。`);
+    location.reload();
+  }
+
+  // ---- 初期化（MEMO-Qのキーだけを消去） ----
+  function openMemoQReset() {
+    closeHamburgerMenu();
+    document.getElementById('memoQResetModal').style.display = 'flex';
+  }
+
+  function closeMemoQReset() {
+    document.getElementById('memoQResetModal').style.display = 'none';
+  }
+
+  function executeMemoQReset() {
+    if (!confirm('本当に初期化しますか？\nこのブラウザのMEMO-Qの全メモと設定がすべて消去され、元に戻せません。')) return;
+    try { memoQAllKeys().forEach(k => localStorage.removeItem(k)); }
+    catch (e) { return alert('初期化に失敗しました。'); }
+    closeMemoQReset();
+    alert('初期化しました。画面を読み込み直します。');
+    location.reload();
   }
 
   // ===== v3.3.0 全メモ検索（全画面の検索画面） =====
@@ -2388,6 +2652,7 @@
   window.addEventListener('popstate', () => {
     if (skipNextPop > 0) { skipNextPop--; return; }
     if (memoViewerOpen) { closeMemoModal(true); return; }
+    if (memoManualOpen) { closeMemoManual(true); return; }
     if (memoSearchOpen) closeMemoSearch(true);
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && memoViewerOpen) closeMemoModal(); });
